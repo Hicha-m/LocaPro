@@ -41,7 +41,7 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
  '2 sauts, SQL (ms)': 230.861,
  '3 sauts, Cypher (ms)': 88.842,
  '3 sauts, SQL (ms)': 6153.682} | Incapable de relier des équipements sans historique commun ni mots-clés identiques | Besoin de recherche par similarité sémantique |
-| 6 | pgvector | | | |
+| 6 | pgvector | | Aveugle aux références exactes et index approximatif | En ayant plusieurs base de données spécialisées, on peut déléguer les efforts et réduire la latence sur la base principale. |
 | 7 | Assemblage | | | |
 
 **Conditions de mesure** (machine, mémoire donnée à Docker, nombre de clients simultanés, autres programmes ouverts) :
@@ -74,6 +74,7 @@ ALL exige la réponse de tous les réplicas, si un noeud tombe en panne Cassandr
 - Pendant la panne du graphe, que voit le client avec la location directe, et avec la location fiable ? Combien de désaccords restent dans chaque cas ?
 - Qu'est-ce qui rend chaque effet de `propager()` rejouable ? Que se passerait-il sans cela ?
 - Que garantit la boîte d'envoi, et que ne garantit-elle pas ? Pourquoi ne pas faire une seule transaction sur les quatre bases ?
+
 
 ## Architecture finale
 
