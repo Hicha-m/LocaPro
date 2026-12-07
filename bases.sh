@@ -38,7 +38,7 @@ case "${1:-aide}" in
     services=$(services_de "$etape")
     [[ "$services" == *cassandra3* ]] && echo "Cassandra : les trois nœuds démarrent l'un après l'autre (3 à 5 minutes)."
     [[ "$etape" == 7 ]] && echo "Étape 7 : Cassandra tourne sur un seul nœud (1 à 2 minutes), pour ménager la mémoire."
-    docker compose up -d --wait $services
+    docker compose up -d $services
     charger "$etape"
     python3 -m td.verifier "$etape" || true
     ;;

@@ -8,7 +8,12 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
 
 | Étape | Base | Mesure obtenue | Limite constatée | Pourquoi passer à la suivante |
 | --- | --- | --- | --- | --- |
-| 1 | PostgreSQL | | | |
+| 1 | PostgreSQL | {'locations confirmées (10 unités, 50 clients)': 10,
+ "table large : colonnes d'attributs": 18,
+ 'table large : cases vides (%)': 82.1,
+ 'recherche à 3 critères, table large (ms)': 10.12,
+ 'recherche à 3 critères, EAV (ms)': 14.57,
+ 'jointures en EAV pour 3 critères': 3} | Notre table est sparse ce qui rend la recherche plus lente ou complexe, car la base de données doit parcourir de nombreuses valeurs NULL ou effectuer des jointures lourdes en EAV. | Pour s'affranchir du schéma rigide relationelle et stocker des documents semi-structurés natifs sans NULL |
 | 2 | MongoDB | | | |
 | 3 | Redis | | | |
 | 4 | Cassandra | | | |
