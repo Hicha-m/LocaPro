@@ -19,7 +19,13 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
  "lecture d'une fiche, 1 client, p95 (ms)": 2.76,
  "lecture d'une fiche, 16 clients, p95 (ms)": 7.822,
  "lecture d'une fiche, 16 clients, débit (par s)": 3685} | Augmentation de la latence (p95) sous forte concurrence et requêtes redondantes | Pour des données lues en boucle on met en place un système de cache pour éviter de solliciter la base de données pour rien.|
-| 3 | Redis | | | |
+| 3 | Redis | {'fiche depuis MongoDB, 16 clients, p95 (ms)': 9.541,
+ 'fiche depuis le cache, 16 clients, p95 (ms)': 4.433,
+ 'fiche depuis MongoDB, 16 clients, débit (par s)': 3103,
+ 'fiche depuis le cache, 16 clients, débit (par s)': 7444,
+ "durée d'affichage d'un tarif périmé (s), cache de 10 s": 10.0,
+ 'octets par événement dans Redis': 38,
+ "un an d'historique en mémoire (Go)": 413} | il est rapide, mais en contre partie il consomme de la ram. elle est volatile en cas de panne et la consommation est conséquente. | Besoin d'un stockage persistant sur disque, peu coûteux |
 | 4 | Cassandra | | | |
 | 5 | Neo4j | | | |
 | 6 | pgvector | | | |
