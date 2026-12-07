@@ -14,7 +14,11 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
  'recherche à 3 critères, table large (ms)': 10.12,
  'recherche à 3 critères, EAV (ms)': 14.57,
  'jointures en EAV pour 3 critères': 3} | Notre table est sparse ce qui rend la recherche plus lente ou complexe, car la base de données doit parcourir de nombreuses valeurs NULL ou effectuer des jointures lourdes en EAV. | Pour s'affranchir du schéma rigide relationelle et stocker des documents semi-structurés natifs sans NULL |
-| 2 | MongoDB | | | |
+| 2 | MongoDB | {'location naïve : locations confirmées pour 10 unités': 50,
+ 'location atomique : locations confirmées pour 10 unités': 10,
+ "lecture d'une fiche, 1 client, p95 (ms)": 2.76,
+ "lecture d'une fiche, 16 clients, p95 (ms)": 7.822,
+ "lecture d'une fiche, 16 clients, débit (par s)": 3685} | Augmentation de la latence (p95) sous forte concurrence et requêtes redondantes | Pour des données lues en boucle on met en place un système de cache pour éviter de solliciter la base de données pour rien.|
 | 3 | Redis | | | |
 | 4 | Cassandra | | | |
 | 5 | Neo4j | | | |
