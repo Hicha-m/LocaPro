@@ -35,7 +35,12 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
  'lecture ONE, 2 nœuds en service': 'répond (6.977 ms)',
  'lecture QUORUM, 2 nœuds en service': 'ÉCHEC (NoHostAvailable)',
  'lecture ALL, 2 nœuds en service': 'ÉCHEC (NoHostAvailable)'} | pour une requete hors clé cela passe de 6.0 ms à 91.672ms. sans jointure. | Besoin de parcourir des relations complexes multi-sauts sans dupliquer les tables |
-| 5 | Neo4j | | | |
+| 5 | Neo4j | {'« ponceuse pour la terrasse » : équipements pour la terrasse parmi 50 trouvés par le nom': 21,
+ 'équipements pour la terrasse introuvables par le nom': 337,
+ '2 sauts, Cypher (ms)': 13.301,
+ '2 sauts, SQL (ms)': 230.861,
+ '3 sauts, Cypher (ms)': 88.842,
+ '3 sauts, SQL (ms)': 6153.682} | Incapable de relier des équipements sans historique commun ni mots-clés identiques | Besoin de recherche par similarité sémantique |
 | 6 | pgvector | | | |
 | 7 | Assemblage | | | |
 
