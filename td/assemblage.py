@@ -34,7 +34,7 @@ INSERT INTO parc7 SELECT id, 1000 FROM locapro.equipement;
 """
 
 DDL_CASSANDRA = """
-CREATE TABLE locations_par_client (
+CREATE TABLE IF NOT EXISTS locations_par_client (
     client_id   int,
     reservation_id int,
     equipement_id  int,
@@ -50,8 +50,12 @@ def preparer_assemblage():
     les relations A_LOUE écrites par cette étape (source = votre login) effacées dans le graphe."""
     c, r, s = cx.pg(), cx.redis(), cx.cassandra()
     c.execute(DDL_PG)
-    s.execute("DROP TABLE IF EXISTS locations_par_client")
+    if not s.cluster.control_connection.wait_for_schema_agreement(wait_time=30):
+        raise TimeoutError("Le schéma Cassandra n'est pas stable avant la préparation")
     s.execute(DDL_CASSANDRA)
+    if not s.cluster.control_connection.wait_for_schema_agreement(wait_time=30):
+        raise TimeoutError("Cassandra n'a pas propagé la création de locations_par_client")
+    s.execute("TRUNCATE locations_par_client")
     for motif in ("panier:*", "fiche:*", "locations", "locations:*"):
         for k in r.scan_iter(cx.PREFIXE + motif):
             r.delete(k)

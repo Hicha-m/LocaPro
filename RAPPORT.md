@@ -8,73 +8,24 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
 
 | Étape | Base | Mesure obtenue | Limite constatée | Pourquoi passer à la suivante |
 | --- | --- | --- | --- | --- |
-| 1 | PostgreSQL | {'locations confirmées (10 unités, 50 clients)': 10,
- "table large : colonnes d'attributs": 18,
- 'table large : cases vides (%)': 82.1,
- 'recherche à 3 critères, table large (ms)': 10.12,
- 'recherche à 3 critères, EAV (ms)': 14.57,
- 'jointures en EAV pour 3 critères': 3} | Notre table est sparse ce qui rend la recherche plus lente ou complexe, car la base de données doit parcourir de nombreuses valeurs NULL ou effectuer des jointures lourdes en EAV. | Pour s'affranchir du schéma rigide relationelle et stocker des documents semi-structurés natifs sans NULL |
-| 2 | MongoDB | {'location naïve : locations confirmées pour 10 unités': 50,
- 'location atomique : locations confirmées pour 10 unités': 10,
- "lecture d'une fiche, 1 client, p95 (ms)": 2.76,
- "lecture d'une fiche, 16 clients, p95 (ms)": 7.822,
- "lecture d'une fiche, 16 clients, débit (par s)": 3685} | Augmentation de la latence (p95) sous forte concurrence et requêtes redondantes | Pour des données lues en boucle on met en place un système de cache pour éviter de solliciter la base de données pour rien.|
-| 3 | Redis | {'fiche depuis MongoDB, 16 clients, p95 (ms)': 9.541,
- 'fiche depuis le cache, 16 clients, p95 (ms)': 4.433,
- 'fiche depuis MongoDB, 16 clients, débit (par s)': 3103,
- 'fiche depuis le cache, 16 clients, débit (par s)': 7444,
- "durée d'affichage d'un tarif périmé (s), cache de 10 s": 10.0,
- 'octets par événement dans Redis': 38,
- "un an d'historique en mémoire (Go)": 413} | il est rapide, mais en contre partie il consomme de la ram. elle est volatile en cas de panne et la consommation est conséquente. | Besoin d'un stockage persistant sur disque, peu coûteux |
-| 4 | Cassandra | {"débit d'écriture (événements par seconde)": 1191,
- "20 dernières pages d'un client (ms)": 5.996,
- 'requête hors clé avec ALLOW FILTERING (ms)': 91.672,
- 'lecture ONE, 3 nœuds en service': 'répond (6.799 ms)',
- 'lecture QUORUM, 3 nœuds en service': 'répond (12.569 ms)',
- 'lecture ALL, 3 nœuds en service': 'répond (9.871 ms)',
- 'lecture ONE, 2 nœuds en service': 'répond (6.977 ms)',
- 'lecture QUORUM, 2 nœuds en service': 'ÉCHEC (NoHostAvailable)',
- 'lecture ALL, 2 nœuds en service': 'ÉCHEC (NoHostAvailable)'} | pour une requete hors clé cela passe de 6.0 ms à 91.672ms. sans jointure. | Besoin de parcourir des relations complexes multi-sauts sans dupliquer les tables |
-| 5 | Neo4j | {'« ponceuse pour la terrasse » : équipements pour la terrasse parmi 50 trouvés par le nom': 21,
- 'équipements pour la terrasse introuvables par le nom': 337,
- '2 sauts, Cypher (ms)': 13.301,
- '2 sauts, SQL (ms)': 230.861,
- '3 sauts, Cypher (ms)': 88.842,
- '3 sauts, SQL (ms)': 6153.682} | Incapable de relier des équipements sans historique commun ni mots-clés identiques | Besoin de recherche par similarité sémantique |
-| 6 | pgvector | | Aveugle aux références exactes et index approximatif | En ayant plusieurs base de données spécialisées, on peut déléguer les efforts et réduire la latence sur la base principale. |
-| 7 | Assemblage | {'location directe sur quatre bases, 2 articles (ms)': 66.487,
- 'location directe, panne du graphe : locations vues en erreur (sur 20)': 16,
- 'location directe, panne du graphe : incohérences restantes': 25,
- 'location fiable, panne du graphe : locations vues en erreur (sur 20)': 0,
- 'location fiable : événements en attente à la fin de la panne': 7,
- 'location fiable : incohérences avant rattrapage': 33,
- 'location fiable : incohérences après rattrapage': 0,
- 'rattrapage des événements en attente (ms)': 305.4,
- 'location fiable sur quatre bases, 2 articles (ms)': 71.015} | Surcoût de 4,5 ms par réservation ,incohérence temporaire pendant les pannes  | |
+| 1 | PostgreSQL | 10 locations confirmées pour 10 unités et 50 clients concurrents; table large: 18 attributs et 82,1 % de cases vides; recherche à 3 critères: 9,424 ms en table large contre 13,888 ms en EAV. Expérience EAV (médiane, 1 à 4 critères): 3,784; 171,549; 178,503; 195,498 ms. | Le modèle large gaspille des colonnes et l'EAV ajoute des jointures. Le verrouillage des lignes de stock garantit que deux transactions ne peuvent pas réserver la même unité. | MongoDB accepte des attributs différents par document et évite de rigidifier le catalogue en colonnes fixes. |
+| 2 | MongoDB | La location naïve a confirmé 48 réservations pour 10 unités; la version atomique en a confirmé 10. La mesure dédiée donne p95 3,842 ms à 1 client et 9,018 ms à 16 clients. L'expérience étendue voit le p95 doubler à partir de 16 clients (2,502 ms à 1; 8,548 ms à 16; 14,422 ms à 32). | Sous forte concurrence, la latence et la pression de lecture augmentent; les paniers sont éphémères. | Redis apporte un cache en mémoire et l'expiration automatique des données temporaires. |
+| 3 | Redis | À 16 clients, le p95 est de 9,182 ms depuis MongoDB et 3,325 ms depuis Redis; le débit passe de 3 120 à 9 205 lectures/s. Expérience de tarif périmé: TTL 2, 5, 10 et 30 s donnent 2,0; 5,1; 10,1 et 30,1 s. Un an d'historique est estimé à 413 Go en mémoire. | Le cache accélère les lectures mais peut servir un tarif périmé; l'historique croît au-delà de la mémoire d'une seule machine. | Cassandra persiste et répartit les événements sur plusieurs nœuds. |
+| 4 | Cassandra | 100 000 événements écrits à 1 214/s; requête `LIMIT 20`: médiane 7,498 ms; `ALLOW FILTERING`: 396,32 ms. Expérience: table dédiée par équipement, 100 000 lignes ajoutées en 72,29 s; lecture de l'équipement 7: 87,354 ms avec filtrage contre 8,427 ms sur la table dédiée (10,4×). Avec RF=3, ONE/QUORUM/ALL répondent à 3/3 nœuds (5,67/6,395/11,481 ms); à 2/3, ONE et QUORUM répondent (6,479/6,677 ms), ALL échoue. | Cassandra optimise les requêtes prévues, mais une question hors clé force le balayage; la table dédiée accélère la lecture au prix d'une copie et d'une double écriture. | Neo4j permet de parcourir directement les relations client-équipement pour les recommandations. |
+| 5 | Neo4j | À deux sauts: Cypher 12,532 ms contre SQL 145,904 ms; à trois sauts: 97,603 ms contre 4 371,524 ms. Expérience popularité: pour 27 clients, Cypher/SQL = 29,638/150,601 ms; pour 1 client, 17,702/193,950 ms. | Le graphe suit les relations rapidement mais ne comprend pas une intention qui n'est ni nommée ni reliée aux données existantes; l'écart SQL/Cypher varie aussi avec le point de départ. | Une recherche vectorielle retrouve des fiches proches par le sens, même sans lien ou mot commun. |
+| 6 | pgvector | `ef_search=320` donne un rappel@10 de 0,846 (meilleur réglage mesuré, sous le seuil 0,95). MRR mots-clés/intention/référence: mots 1,00/0,62/1,00; sens 0,54/0,77/0,00; fusion 1,00/0,88/0,88. Dans l'expérience top 5, le sens retrouve 0/1 référence exacte, contre 1/1 pour mots et fusion. | La recherche sémantique améliore les requêtes d'intention, mais l'index approché peut manquer des voisins et le sens seul ne reconnaît pas une référence exacte. | Il faut combiner recherche textuelle et vectorielle, tout en gardant chaque donnée dans la base adaptée; l'assemblage doit gérer leur cohérence. |
+| 7 | Assemblage | Location directe: 54,89 ms; panne du graphe: 7 clients sur 20 voient une erreur et 7 incohérences restent. Version fiable: 0 erreur; 7 événements en attente, 33 incohérences avant rattrapage et 0 après; rattrapage de référence: 414,2 ms. Expérience panne de 3/7/15 locations: 3/7/15 événements en attente, rattrapés en 165,5/355,5/824,8 ms. La location fiable coûte 74,959 ms, soit 20,069 ms de plus sur les médianes consignées. | Aucune transaction ne couvre les quatre bases; l'outbox réduit l'indisponibilité visible mais laisse une incohérence temporaire pendant le rattrapage. | L'architecture finale conserve PostgreSQL comme source de vérité, utilise des bases spécialisées et propage les changements de façon idempotente et éventuellement cohérente. |
 
-**Conditions de mesure** (machine, mémoire donnée à Docker, nombre de clients simultanés, autres programmes ouverts) :
+**Conditions de mesure** : hôte Fedora Linux (kernel 6.19.14-108.fc42.x86_64), Python 3.13.13 dans `.venv`, 15 GiB de RAM et 8 GiB de swap; services lancés via Podman Compose. Les jeux fournis sont générés avec la graine 2027 (20 000 équipements). Les charges ont utilisé 50 clients simultanés pour la réservation PostgreSQL, 1/2/4/8/16/32 clients pour MongoDB, 16 clients pour la comparaison MongoDB/Redis, 64 écrivains Cassandra pour le flux de 100 000 événements, et des locations séquentielles pour l'étape 7. La limite mémoire configurée pour les conteneurs et le nombre d'autres applications ouvertes pendant les mesures n'ont pas été consignés; les temps sont donc propres à cette machine et à cette exécution.
 
 ## Questions de l'étape 4
 
 - Avec N = 3, quels couples (R, W) garantissent de relire la dernière écriture ?
 - Pourquoi `QUORUM` survit-il à la panne d'un nœud, et pas `ALL` ?
 
-Il faut vérifier la condition R + W > N tel que R+W>3 on a pour (R,W) l'ensemble
+Pour N = 3, la condition de recouvrement est R + W > 3. Les couples entiers possibles sont (1,3), (2,2), (2,3), (3,1), (3,2) et (3,3); `ONE`, `QUORUM` et `ALL` correspondent respectivement à 1, 2 et 3 réponses.
 
-{
-(1,3), 
-(2,2),
-(2,3),
-(3,1),
-(3,2),
-(3,3)
-}
-
-1 : One, 2: QUORUM, 3: ALL
-
-
-QUORUM exige N/2 + 1 disponible soit 3/2 + 1 = 2, si un noeud tombe en panne Cassandra accepte la requete. je ne sais pas pourquoi cela a échoué dans mon test..
-ALL exige la réponse de tous les réplicas, si un noeud tombe en panne Cassandra refuse la requete.
+Avec un facteur de réplication 3, `QUORUM` demande 2 réponses: il peut réussir avec un nœud indisponible, tandis que `ALL` demande les 3 réplicas. Le nouveau test RF=3 confirme ce comportement: à 2/3 nœuds, ONE et QUORUM répondent, mais ALL échoue. La première mesure avait été faite avec RF=2; elle a été remplacée par ce test.
 
 ## Questions de l'étape 7
 
@@ -83,23 +34,13 @@ ALL exige la réponse de tous les réplicas, si un noeud tombe en panne Cassandr
 - Qu'est-ce qui rend chaque effet de `propager()` rejouable ? Que se passerait-il sans cela ?
 - Que garantit la boîte d'envoi, et que ne garantit-elle pas ? Pourquoi ne pas faire une seule transaction sur les quatre bases ?
 
-C'est la source de vérité (ACID) qui détient les contraintes d'intégrité.
-Garantit l'atomicité entre l'état métier et la notification. Soit la réservation et la ligne dans la boîte d'envoi sont validées ensemble, soit aucune des deux n'est enregistrée (tout ou rien).
+PostgreSQL passe en premier car il détient le parc et la réservation de référence. L'événement d'outbox est écrit dans la même transaction pour qu'une réservation validée ne puisse pas perdre sa notification, et qu'un refus ne laisse pas d'événement à propager.
 
-Location direct :
-Il voit une erreur, les bases restent désynchronisées définitivement.
-Location fiable:
-La réservation réussit normalement et immédiatement. Seule la recommandation graphe a un léger retard.
+Lors d'une panne du graphe, le dernier test direct a fait voir une erreur à 7 clients sur 20 et a laissé 7 incohérences. Avec `louer_fiable`, aucun client n'a vu d'erreur; 7 événements attendaient le rattrapage dans le scénario de référence, avec 33 incohérences avant et 0 après. L'expérience donne 3, 7 et 15 événements en attente pour des pannes de même longueur, puis 0 incohérence après `propager()`.
 
-C'est l'idempotence qui rend rejouable.
-Cela évite de créer des doublons dans le graphe ou de compter deux fois une location lors d'une reprise sur panne.
+Les effets sont rejouables parce qu'ils sont idempotents: Redis invalide les clés et recalcule les scores depuis PostgreSQL, Cassandra réécrit la même clé primaire, et Neo4j utilise `MERGE`. Sans idempotence, une reprise pourrait compter deux fois une location ou créer des relations en double. L'outbox garantit une propagation eventuale si les appels finissent par réussir, mais pas une cohérence immédiate; les recommandations peuvent être temporairement en retard.
 
-par exemple : Redis la suppression du cache et recalcule le score, Cassandra le INSERT sur la clé primaire qui écrase la ligne identique, Neo4j le MERGE si la relation existe deja ne la recrée pas.
-
-Cela garantie que la livraison sera tôt ou tard propagée à l'ensemble des bases.
-Mais pas la cohérence immédiate ni l'unicité stricte du transport sans côté consommateur.
-
-Avec une transcation sur les quatre base cela bloquera tout le site dès qu'une base secondaire tombe en panne.
+Une transaction distribuée sur les quatre bases couplerait la disponibilité de la réservation à celle de chaque service secondaire et compliquerait la reprise. L'outbox garde la validation métier locale à PostgreSQL et accepte une cohérence à terme.
 
 ## Architecture finale
 
@@ -107,13 +48,13 @@ Une ligne par donnée de LocaPro.
 
 | Donnée | Base | Copies | Niveau de garantie | Mesure qui justifie ce choix |
 | --- | --- | --- | --- | --- |
-| Réservations et parc | PostgreSQL | Primaire source de vérité  | ACID | 0 surréservation sous accès concurrents grâce aux transactions et verrous |
-| Catalogue des équipements | MongoDB | Primiaire document | Schéma souple | Lecture d'un équipement complet et de ses attributs hétérogènes en une seule requête sans jointures. |
-| Panier | Redis | Primaire éphémère | état en mémoire  | Latence faible sur les ajouts/modifications fréquents sans solliciter le disque.| |
-| Cache des fiches, équipements les plus loués | Redis | Copies de PostgreSql/MongoDB | cohérence à terme | Temps de lecture quasi nul et décharge des bases disques grâce à l'invalidation et aux ensembles triés  |
-| Historique de navigation | Cassandra | Primaire traces | cohérence réglable |  Débit d'écriture élevé et linéaire par partition |
-| Recommandations | Neo4j | Copies des reservations | cohérence à terme |  Traversées de graphe multi-sauts beaucoup plus rapides que des auto-jointures SQL. |
-| Recherche (mots et sens) | pgvector | index du catalogue | cohérence à terme | Recherche hybride accélérée par index vectoriel.  |
+| Réservations et parc | PostgreSQL | Source de vérité | Transactions ACID | La réservation et ses lignes sont atomiques; la boîte d'envoi partage la même transaction. |
+| Catalogue des équipements | MongoDB | Document primaire; copie de lecture dans le cache | Cohérence éventuelle des copies | Les attributs hétérogènes sont lus dans un document; 82,1 % des cases de la table large PostgreSQL étaient vides. |
+| Panier | Redis | Copie éphémère du panier client | Expiration après inactivité | Donnée temporaire en mémoire, supprimée automatiquement après 30 minutes sans activité. |
+| Cache des fiches et classement | Redis | Copies/invalidation depuis MongoDB et recalcul depuis PostgreSQL | Cohérence éventuelle | À 16 clients, p95 de 4,433 ms depuis Redis contre 9,541 ms depuis MongoDB; le score peut être recalculé depuis PostgreSQL. |
+| Historique de navigation | Cassandra | Table par client et table dédiée par équipement | Cohérence réglable; réplication | 100 000 écritures à 1 214/s; une table dédiée a réduit la lecture mesurée de 87,354 à 8,427 ms, au prix d'une double écriture. |
+| Recommandations | Neo4j | Copie des relations de location | Cohérence éventuelle via outbox | À deux sauts, Cypher: 12,532 ms contre 145,904 ms en SQL; l'outbox rattrape les relations après panne. |
+| Recherche par mots et par sens | PostgreSQL full-text et pgvector | Index textuel et vecteurs dérivés du catalogue | Cohérence éventuelle après réindexation | La fusion a donné un MRR de 0,88 sur l'intention et la référence; le sens seul avait un MRR de 0 sur les références exactes. |
 
 **Ce qui casserait d'abord avec cent fois plus d'utilisateurs, et pourquoi :**
 
