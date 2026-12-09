@@ -75,18 +75,18 @@
   "etape 5": {
     "« ponceuse pour la terrasse » : équipements pour la terrasse parmi 50 trouvés par le nom": 21,
     "équipements pour la terrasse introuvables par le nom": 337,
-    "2 sauts, Cypher (ms)": 12.532,
-    "2 sauts, SQL (ms)": 145.904,
-    "3 sauts, Cypher (ms)": 97.603,
-    "3 sauts, SQL (ms)": 4371.524,
+    "2 sauts, Cypher (ms)": 9.065,
+    "2 sauts, SQL (ms)": 197.884,
+    "3 sauts, Cypher (ms)": 42.685,
+    "3 sauts, SQL (ms)": 5276.684,
     "expérience : clients équipement très loué": 27,
-    "expérience : Cypher, équipement très loué (ms)": 29.638,
-    "expérience : SQL, équipement très loué (ms)": 150.601,
-    "expérience : rapport SQL/Cypher, équipement très loué": 5.08,
+    "expérience : Cypher, équipement très loué (ms)": 13.411,
+    "expérience : SQL, équipement très loué (ms)": 145.583,
+    "expérience : rapport SQL/Cypher, équipement très loué": 10.86,
     "expérience : clients équipement peu loué": 1,
-    "expérience : Cypher, équipement peu loué (ms)": 17.702,
-    "expérience : SQL, équipement peu loué (ms)": 193.95,
-    "expérience : rapport SQL/Cypher, équipement peu loué": 10.96
+    "expérience : Cypher, équipement peu loué (ms)": 6.91,
+    "expérience : SQL, équipement peu loué (ms)": 148.12,
+    "expérience : rapport SQL/Cypher, équipement peu loué": 21.44
   },
   "etape 6": {
     "ef_search choisi": 320,
